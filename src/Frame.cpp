@@ -1,4 +1,5 @@
 #include "Frame.h"
+#include "Exception.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -73,27 +74,40 @@ namespace Frame {
         root->introduced_aliases.insert_or_assign(introduced, original);
     }
 
-    Env::Env(std::shared_ptr<Env>)
-    {
-        // TODO Evaluation: initialize a runtime frame and its enclosing environment.
-        throw std::logic_error("Runtime environment is not implemented");
+    Env::Env(std::shared_ptr<Env> parent) : parent(std::move(parent)) {}
+        // Evaluation: initialize a runtime frame and its enclosing environment.
+
+    Datum_Utility::Datum Env::get(int depth, int index) const {
+        // Evaluation: retrieve the binding at the lexical address.
+        const Env* current = this;
+        // 当前层depth = 0
+        for(int i=0; i<depth; i++) {
+            if(!current->parent)
+                throw SchemeException::Evaluator_Error("environment depth out of range");
+            current = current->parent.get();
+        }
+        if(index < 0 || static_cast<std::size_t>(index) >= current->values.size())
+            throw SchemeException::Evaluator_Error("environment index out of range");
+        return current->values[index];
     }
 
-    Datum_Utility::Datum Env::get(int, int) const
-    {
-        // TODO Evaluation: retrieve the binding at the lexical address.
-        throw std::logic_error("Runtime environment lookup is not implemented");
+    void Env::set(int depth, int index, Datum_Utility::Datum value) {
+        // Evaluation: update the binding at the lexical address.
+        Env* current = this;
+        for(int i=0; i<depth; i++) {
+            if(!current->parent)
+                throw SchemeException::Evaluator_Error("environment depth out of range");
+            current = current->parent.get();
+        }
+        if(index < 0 || static_cast<std::size_t>(index) >= current->values.size())
+            throw SchemeException::Evaluator_Error("environment index out of range");
+        current->values[index] = std::move(value);
     }
 
-    void Env::set(int, int, Datum_Utility::Datum)
+    // 在当前层某位加一个value
+    void Env::add(Datum_Utility::Datum value)
     {
-        // TODO Evaluation: update the binding at the lexical address.
-        throw std::logic_error("Runtime environment assignment is not implemented");
-    }
-
-    void Env::add(Datum_Utility::Datum)
-    {
-        // TODO Evaluation: add a binding in the current frame.
-        throw std::logic_error("Runtime environment binding is not implemented");
+        // Evaluation: add a binding in the current frame.
+        values.push_back(std::move(value));
     }
 }

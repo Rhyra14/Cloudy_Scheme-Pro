@@ -26,7 +26,9 @@ namespace Frame {
     };
 
     struct Env : std::enable_shared_from_this<Env> {
-        // TODO Evaluation: design the runtime environment's storage.
+        // Evaluation: design the runtime environment's storage.
+        std::shared_ptr<Env> parent; // 外层环境
+        std::vector<Datum_Utility::Datum> values; // 当前层的值
 
         explicit Env(std::shared_ptr<Env> = {});
         Datum_Utility::Datum get(int depth, int index) const;

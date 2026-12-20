@@ -30,6 +30,10 @@ namespace Analyzer {
             Datum value_;
             public :
                 explicit LiteralNode(Datum value) : value_(std::move(value)) {}
+
+                Evaluator::EvalResult eval(Frame::Env&, bool) const override{
+                    return Evaluator::EvalResult(value_);
+                }
         };
 
         // quote, 原样保存
@@ -37,6 +41,10 @@ namespace Analyzer {
             Datum value_;
             public :
                 explicit QuoteNode(Datum value) : value_(std::move(value)) {}
+
+                Evaluator::EvalResult eval(Frame::Env&, bool) const override {
+                    return Evaluator::EvalResult(value_);
+                }
         };
 
         // 变量引用, 存(depth, index)
@@ -45,6 +53,10 @@ namespace Analyzer {
             int depth_, index_;
             public:
                 VariableNode(int depth, int index) : depth_(depth), index_(index) {}
+
+                Evaluator::EvalResult eval(Frame::Env& env, bool) const override {
+                    return Evaluator::EvalResult(env.get(depth_, index_));
+                }
         };
 
         // If
@@ -55,6 +67,17 @@ namespace Analyzer {
             public :
                 IfNode(AST::ASTNode test, AST::ASTNode consequent, std::optional<AST::ASTNode> alternative)
                 : test_(std::move(test)), consequent_(std::move(consequent)), alternative_(std::move(alternative)) {}
+
+                Evaluator::EvalResult eval(Frame::Env& env, bool tail_position) const override {
+                    const Datum condition = Evaluator::evaluate(*test_.get(), env, false);
+                    const bool is_false = (condition.getType() == Datum_Type::D_Boolean) && (!std::static_pointer_cast<BooleanDatum>(condition.base)->value);
+                    if(is_false) {
+                        if(alternative_.has_value())
+                            return (*alternative_)->eval(env, tail_position);
+                        return Evaluator::EvalResult(Datum(std::make_shared<VoidDatum>()));
+                    }
+                    return consequent_->eval(env, tail_position);
+                }
         };
 
         // (begin e1 e2)
@@ -62,6 +85,14 @@ namespace Analyzer {
             std::vector<AST::ASTNode> body_;
             public :
                 explicit BeginNode(std::vector<AST::ASTNode> body) : body_(std::move(body)) {}
+
+                Evaluator::EvalResult eval(Frame::Env& env, bool tail_position) const override {
+                    if(body_.empty())
+                        throw SchemeException::Evaluator_Error("empty begin");
+                    for(std::size_t i=0; i+1<body_.size(); i++)
+                        (void)Evaluator::evaluate(*body_[i].get(), env, false);
+                    return body_.back()->eval(env, tail_position);
+                }
         };
 
         // (define name value)
@@ -70,6 +101,12 @@ namespace Analyzer {
             AST::ASTNode value_;
             public :
                 DefineNode(std::string name, AST::ASTNode value) : name_(std::move(name)), value_(std::move(value)) {}
+
+                Evaluator::EvalResult eval(Frame::Env& env, bool) const override {
+                    const Datum value = Evaluator::evaluate(*value_.get(), env, false);
+                    env.add(value);
+                    return Evaluator::EvalResult(Datum(std::make_shared<VoidDatum>()));
+                }
         };
 
         // (set! name value)
@@ -79,6 +116,12 @@ namespace Analyzer {
             AST::ASTNode value_;
             public :
                 SetNode(int depth, int index, AST::ASTNode value) : depth_(depth), index_(index), value_(std::move(value)) {}
+
+                Evaluator::EvalResult eval(Frame::Env& env, bool) const override {
+                    const Datum value = Evaluator::evaluate(*value_.get(), env, false);
+                    env.set(depth_, index_, value);
+                    return Evaluator::EvalResult(Datum(std::make_shared<VoidDatum>()));
+                }
         };
 
         // lamda
@@ -89,6 +132,11 @@ namespace Analyzer {
             public : 
                 LambdaNode(std::vector<std::string> parameter, std::optional<std::string> rest, std::vector<AST::ASTNode> body)
                 : parameter_(std::move(parameter)), rest_(std::move(rest)), body_(std::move(body)) {}
+
+                Evaluator::EvalResult eval(Frame::Env& env, bool) const override {
+                    auto closure = std::make_shared<Evaluator::ClosureProcedure>(parameter_, rest_, body_, env.shared_from_this());
+                    return Evaluator::EvalResult(Datum(closure));
+                }
         };
         
         // 普通调用(operator, operand)
@@ -97,6 +145,15 @@ namespace Analyzer {
             std::vector<AST::ASTNode> arguments_;
             public :
                 CallNode(AST::ASTNode function, std::vector<AST::ASTNode> arguments) : function_(std::move(function)), arguments_(std::move(arguments)) {}
+
+                Evaluator::EvalResult eval(Frame::Env& env, bool) const override {
+                    const Datum procedure = Evaluator::evaluate(*function_.get(), env, false);
+                    std::vector<Datum> arguments;
+                    for(const auto& argument : arguments_)
+                        arguments.push_back(Evaluator::evaluate(*argument.get(), env, false));
+                    const Datum result = Evaluator::apply(procedure, arguments, env);
+                    return Evaluator::EvalResult(result);
+                }
         };
     //以上为AST中的不同类型node
 // -----------------------------------------------------------------------------------------------------------------------------------------------
