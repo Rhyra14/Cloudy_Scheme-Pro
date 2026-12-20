@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace Lexer {
-    // 判断整个字符串是不是合法token
+    // 判断是不是合法token
     // 这里不考虑delimiter
     bool validSymbol(const std::string& symbol)
     {
@@ -105,7 +105,7 @@ namespace Lexer {
     constexpr long long INF = 2147483648LL;
 
     std::optional<std::variant<int, std::pair<int, int>>>
-    validNumber(const std::string& number) // 判断数字的合法性(包括有理数)
+    validNumber(const std::string& number) // 判断数字的合法性(包括有理数) 并返回数字
     {
         // Reader: How should integers and exact rational numbers be distinguished?
         if(number.empty()) return std::nullopt;
@@ -166,7 +166,7 @@ namespace Lexer {
             else return std::variant<int, std::pair<int, int>>(std::make_pair(static_cast<int>(numerator), static_cast<int>(denominator))); 
         }
 
-       if(!negative && numerator == INF) return std::nullopt;
+        if(!negative && numerator == INF) return std::nullopt;
         if(negative) numerator = -numerator;
         return std::variant<int, std::pair<int, int>>(static_cast<int>(numerator));
     }
@@ -253,7 +253,7 @@ namespace Reader {
 
         // 读'#'开头字符
         Datum read_char(CharStream& in) {
-            in.get();
+            in.get(); // 消费'#'
             const int c = in.peek();
             if(c == -1) 
                 throw SchemeException::Reader_Error("incomplete literal of '#'");
@@ -278,7 +278,7 @@ namespace Reader {
             if(ch == 'b' || ch == 'o' || ch == 'd' || ch == 'x') {
                 const std::string token = "#" + read_token(in);
                 const auto number = Lexer::validNumber(token);
-                if(!number) 
+                if(!number)
                     throw SchemeException::Reader_Error("invalid number: " + token);
                 return make_number(*number);
             }
@@ -362,7 +362,7 @@ namespace Reader {
                 datum.push_back(read_datum(in));
                 return make_list(datum, NilAccessor::nil_datum());
             }
-            default : {
+            default : { // 普通数字 or 标识符
                 const std::string token = read_token(in);
                 if(const auto number = Lexer::validNumber(token))
                     return make_number(*number);

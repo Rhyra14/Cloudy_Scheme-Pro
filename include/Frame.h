@@ -9,6 +9,8 @@
 #include <vector>
 
 namespace Frame {
+    // 编译期环境: Analyzer 做名字解析
+    // mark (depth, index), 不存Datum
     struct CompileEnv {
         CompileEnv* parent;
         std::vector<std::string> local_vars;

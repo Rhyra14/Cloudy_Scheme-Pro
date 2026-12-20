@@ -4,8 +4,11 @@
 #include "Datum.h"
 #include "Evaluator.h"
 #include "Frame.h"
+#include "Exception.h"
 
 #include <memory>
+#include <optional>
+#include <utility>
 
 namespace AST {
     class ASTNodeBase {
