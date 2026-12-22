@@ -48,22 +48,19 @@ namespace Frame {
         return {-1, -1};
     }
 
-    std::pair<int, int> CompileEnv::add(const std::string& name)
-    {
+    std::pair<int, int> CompileEnv::add(const std::string& name) {
         const int index = static_cast<int>(local_vars.size());
         local_vars.push_back(name);
         return {0, index};
     }
 
-    void CompileEnv::remove_last()
-    {
+    void CompileEnv::remove_last() {
         if (local_vars.empty())
             throw std::logic_error("Cannot remove an empty compile-time frame");
         local_vars.pop_back();
     }
 
-    bool CompileEnv::is_global() const
-    {
+    bool CompileEnv::is_global() const {
         return parent == nullptr;
     }
 
@@ -105,8 +102,7 @@ namespace Frame {
     }
 
     // 在当前层某位加一个value
-    void Env::add(Datum_Utility::Datum value)
-    {
+    void Env::add(Datum_Utility::Datum value) {
         // Evaluation: add a binding in the current frame.
         values.push_back(std::move(value));
     }
