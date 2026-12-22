@@ -370,21 +370,30 @@ namespace Evaluator {
         // Evaluation: evaluate an AST, including tail calls if implemented.
         const EvalResult result = node.eval(env, tail_position);
         const Datum* value = std::get_if<Datum>(&result.result);
-        if(!value)
-            throw SchemeException::Evaluator_Error("tail calls are not implemented yet");
-        return *value;
+        if(value) return *value;
+        const TailCall& call = std::get<TailCall>(result.result);
+        return apply(call.procedure, call.arguments, *call.environment);
     }
 
     Datum apply(const Datum& procedure, const std::vector<Datum>& arguments, Env& env) {
         // Evaluation: validate and invoke a procedure.
-        if(procedure.getType() != Datum_Type::D_Primitive && procedure.getType() != Datum_Type::D_Closure)
-            throw SchemeException::Evaluator_Error("attempt to call a non-procedure");
-        const auto callee = std::static_pointer_cast<ProcedureDatum>(procedure.base);
-        const EvalResult result = callee->apply(arguments, env);
-        const Datum* value = std::get_if<Datum>(&result.result);
-        if(!value)
-            throw SchemeException::Evaluator_Error("tail calls are not implemented yet");
-        return *value;
+        Datum current_procedure = procedure;
+        std::vector<Datum> current_arguments = arguments;
+        Env* current_env = &env;
+        std::shared_ptr<Env> current_env_holder;
+        while(1) {
+            if(current_procedure.getType() != Datum_Type::D_Primitive && current_procedure.getType() != Datum_Type::D_Closure)
+                throw SchemeException::Evaluator_Error("attempt to call a non-procedure");
+            const auto callee = std::static_pointer_cast<ProcedureDatum>(current_procedure.base);
+            EvalResult result = callee->apply(current_arguments, *current_env);
+            const Datum* value = std::get_if<Datum>(&result.result);
+            if(value) return *value;
+            TailCall& call = std::get<TailCall>(result.result);
+            current_procedure = std::move(call.procedure);
+            current_arguments = std::move(call.arguments);
+            current_env_holder = std::move(call.environment);
+            current_env = current_env_holder.get();
+        } 
     }
 
     std::shared_ptr<Env> make_global_environment(CompileEnv& compile_env) {

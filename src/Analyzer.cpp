@@ -146,13 +146,17 @@ namespace Analyzer {
             public :
                 CallNode(AST::ASTNode function, std::vector<AST::ASTNode> arguments) : function_(std::move(function)), arguments_(std::move(arguments)) {}
 
-                Evaluator::EvalResult eval(Frame::Env& env, bool) const override {
+                Evaluator::EvalResult eval(Frame::Env& env, bool tail_position) const override {
                     const Datum procedure = Evaluator::evaluate(*function_.get(), env, false);
                     std::vector<Datum> arguments;
                     for(const auto& argument : arguments_)
                         arguments.push_back(Evaluator::evaluate(*argument.get(), env, false));
-                    const Datum result = Evaluator::apply(procedure, arguments, env);
-                    return Evaluator::EvalResult(result);
+                    if(!tail_position) {
+                        const Datum result = Evaluator::apply(procedure, arguments, env);
+                        return Evaluator::EvalResult(result);
+                    }
+                    return Evaluator::EvalResult::tail_call(procedure, std::move(arguments), env.shared_from_this());
+                    
                 }
         };
     //以上为AST中的不同类型node
