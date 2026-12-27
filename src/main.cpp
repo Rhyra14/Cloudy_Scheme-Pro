@@ -27,6 +27,7 @@ namespace {
 int main() {
     // main interactive loop: connect Reader, Analyzer and Evaluation.
     // After Subtask 5, expand each datum before analysis.
+    // bonus A
     Frame::CompileEnv compile_env;
     const std::shared_ptr<Frame::Env> environment = Evaluator::make_global_environment(compile_env);
     Reader::CharStream input(std::cin);
